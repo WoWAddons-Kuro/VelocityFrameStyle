@@ -56,6 +56,7 @@ function Chrome.CreateBarRing(glowFrame, stock)
     ring:SetFrameLevel(stock:GetFrameLevel() + (stock.vfsBorderLevelOffset or 1) + 1)
   end
   SyncLevel()
+  ring.vfsSyncLevel = SyncLevel   -- Chrome.Create re-runs this after glowFrame itself is re-levelled / re-strata'd
   hooksecurefunc(stock, "SetFrameLevel", SyncLevel)
   hooksecurefunc(stock, "SetFrameStrata", SyncLevel)
   return ring
@@ -108,6 +109,13 @@ function Chrome.Create(st)
   -- that bar's upper black ring, which FrameBase keeps at bar level + vfsBorderLevelOffset (1, or 2 with predictions).
   local rings = {}
   for kind, bar in pairs(st.bars) do rings[kind] = Chrome.CreateBarRing(glowFrame, bar.stock) end
+  -- SetFrameStrata / SetFrameLevel on a PARENT propagate to its children: every time glowFrame is pinned to the
+  -- BACKGROUND strata (SyncPortraitLayer below) the rings would be dragged down under the bars with it, and only a
+  -- Blizzard re-level of the stock bar would lift them back (TargetFrame gets one per target change, PlayerFrame
+  -- almost never - owner 2026-11-28: "glow slipped to a lower layer"). Re-pin the rings after any glowFrame change.
+  local function ResyncRings() Chrome.SyncRingLevels(st) end
+  hooksecurefunc(glowFrame, "SetFrameStrata", ResyncRings)
+  hooksecurefunc(glowFrame, "SetFrameLevel", ResyncRings)
 
   -- THE STACK (owner, Era 2026-11-26, after three rounds of chasing Blizzard's bar levels). The portrait group - plate
   -- disc, portrait, black rim, rim glow - goes on a LOWER STRATA than the bars, not a lower level. Strata beats level
@@ -187,11 +195,19 @@ function Chrome.ApplyColors(st)
 end
 
 -- Combat glow: shown while the unit is in combat (same signal Blizzard's flash uses) -----------------------
+-- Re-pin every bar glow ring to its bar (bar strata, bar + borderOffset + 1). Called whenever the glow turns on: on the
+-- Mainline Player/Target frames the bars live inside containers Blizzard re-levels without ever calling SetFrameLevel
+-- on the bar itself, so none of our hooks fire and the rings end up under the bars (owner 2026-11-28, Forever).
+function Chrome.SyncRingLevels(st)
+  local c = st.chrome; if not c then return end
+  for _, ring in pairs(c.glow.rings) do if ring.vfsSyncLevel then ring.vfsSyncLevel() end end
+end
+
 function Chrome.UpdateCombat(st)
   local c = st.chrome; if not c then return end
   local on = DB.Frame(st.id).enabled and DB.Global().showCombatGlow ~= false and UnitExists(st.unit) and UnitAffectingCombat(st.unit) == true
   if on then
-    if not c.glow.anim:IsPlaying() then c.glow.frame:SetAlpha(1); c.glow.anim:Play() end
+    if not c.glow.anim:IsPlaying() then Chrome.SyncRingLevels(st); c.glow.frame:SetAlpha(1); c.glow.anim:Play() end
   else
     if c.glow.anim:IsPlaying() then c.glow.anim:Stop() end
     c.glow.frame:SetAlpha(0)
