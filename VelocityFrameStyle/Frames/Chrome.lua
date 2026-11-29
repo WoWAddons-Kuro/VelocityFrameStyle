@@ -45,15 +45,24 @@ local function PlateColor()
 end
 
 -- Build ------------------------------------------------------------------------------------------------
--- One combat-glow ring for a bar: same rounded atlas as the black border, ADD-blended, levelled just above that bar's
--- upper black ring (bar + vfsBorderLevelOffset + 1). Shared by Create (health/power) and AddBarRing (bars a frame
--- module adds later, e.g. the druid mana bar - SPECS/14).
-function Chrome.CreateBarRing(glowFrame, stock)
+-- Where the glow ring sits relative to the bar's upper black ring (bar + vfsBorderLevelOffset):
+--   "over"  (player, pet, tot, focus): +1, on top of the black border - the bright, full outline.
+--   "under" (target-like: target, pettarget, focustarget): -1, i.e. the bar's own level. The ring never overlaps the
+--           fill (it is outside the surface rect), the black border covers its inner part and only the feathered
+--           bleed past the border shows - a subtle halo. Owner 2026-11-28: "target frames look better with the subtle
+--           glow UNDER the borders".
+Chrome.GLOW_RING_PLACEMENT = { target = "under", pettarget = "under", focustarget = "under" }
+
+-- One combat-glow ring for a bar: same rounded atlas as the black border, ADD-blended, levelled relative to that bar's
+-- upper black ring per GLOW_RING_PLACEMENT. Shared by Create (health/power) and AddBarRing (bars a frame module adds
+-- later, e.g. the druid mana bar - SPECS/14).
+function Chrome.CreateBarRing(glowFrame, stock, frameID)
   local ring = VFS.FrameBase.CreateSurfaceBorder(glowFrame, stock, Chrome.COMBAT_OUTLINE_THICKNESS)
   if ring.SetBorderBlendMode then ring:SetBorderBlendMode("ADD") end
+  local delta = Chrome.GLOW_RING_PLACEMENT[frameID] == "under" and -1 or 1
   local function SyncLevel()
     ring:SetFrameStrata(stock:GetFrameStrata())
-    ring:SetFrameLevel(stock:GetFrameLevel() + (stock.vfsBorderLevelOffset or 1) + 1)
+    ring:SetFrameLevel(math.max(0, stock:GetFrameLevel() + (stock.vfsBorderLevelOffset or 1) + delta))
   end
   SyncLevel()
   ring.vfsSyncLevel = SyncLevel   -- Chrome.Create re-runs this after glowFrame itself is re-levelled / re-strata'd
@@ -65,7 +74,7 @@ end
 function Chrome.AddBarRing(st, kind)
   local c, bar = st.chrome, st.bars[kind]
   if not c or not bar or c.glow.rings[kind] then return end
-  c.glow.rings[kind] = Chrome.CreateBarRing(c.glow.frame, bar.stock)
+  c.glow.rings[kind] = Chrome.CreateBarRing(c.glow.frame, bar.stock, st.id)
   Chrome.ApplyColors(st)
 end
 
@@ -108,7 +117,7 @@ function Chrome.Create(st)
   -- Per-bar glow rings. Parented to glowFrame (inherits its alpha) but levelled with the bar so each sits just above
   -- that bar's upper black ring, which FrameBase keeps at bar level + vfsBorderLevelOffset (1, or 2 with predictions).
   local rings = {}
-  for kind, bar in pairs(st.bars) do rings[kind] = Chrome.CreateBarRing(glowFrame, bar.stock) end
+  for kind, bar in pairs(st.bars) do rings[kind] = Chrome.CreateBarRing(glowFrame, bar.stock, st.id) end
   -- SetFrameStrata / SetFrameLevel on a PARENT propagate to its children: every time glowFrame is pinned to the
   -- BACKGROUND strata (SyncPortraitLayer below) the rings would be dragged down under the bars with it, and only a
   -- Blizzard re-level of the stock bar would lift them back (TargetFrame gets one per target change, PlayerFrame
