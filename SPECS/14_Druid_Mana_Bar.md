@@ -114,7 +114,7 @@ Shown only for druids (`UnitClass`). The `mana` grid row is always present; its 
 - [x] M2 `Frames\Player.lua`: CreateManaBar / PlaceBars / ApplyManaBar; `FrameBase.ApplyManaColor`; `Chrome.CreateBarRing` / `AddBarRing`
 - [x] M3 TextLayout `mana` row + DB default element (appended to existing saves) + FramePage anchor entry + value-format dropdown
 - [x] M4 events in bootstrap (only when the bar exists); Player options toggle + stand-down note; `/vfs status` line
-- [ ] **Owner play-test:** Era in Bear/Cat with DruidBarClassic DISABLED; Forever in Cat with Borne DISABLED; Moonkin on Forever (ours must hide); vehicle; `/vfs status`
+- [x] **Owner play-test** Forever 2026-11-27 (EasyFrames + Borne off): Bear/Cat bar shows; Bear health-width bug found + fixed in `Core\Geometry.lua` (re-assert size, not just anchor). Committed 01c982b. Era Bear/Cat, Moonkin-hides and vehicle still to be eyeballed.
 
 ## Open questions
 - Bar height 8 vs power 12: owner to eyeball on Era. Knob: `Chrome.LAYOUT.player.mana.h` (+ a `manaHeight` dimension slider later if wanted).
