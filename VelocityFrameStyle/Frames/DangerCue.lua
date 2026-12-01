@@ -70,7 +70,7 @@ local function SweepColor(mode, hb)
 end
 
 function DangerCue.Apply(st)
-  if not st or st.id ~= "target" then return end
+  if not st or not Danger().IsCueFrame(st.id) then return end
   local hb = st.bars.health and st.bars.health.stock
   if not hb then return end
   -- A dead target is no danger: no sweep over a corpse (owner 2026-11-27). A secret flag counts as alive.
@@ -91,4 +91,69 @@ function DangerCue.Apply(st)
     cue.sweep:Stop()
     cue.tex:Hide(); cue.dim:Hide()
   end
+end
+
+-- Danger row (SPECS/13 Q1; moved here from Frames\Target.lua by SPECS/15 so every cue frame shares it): a cue string
+-- ABOVE the name row, right-aligned, shown only while the unit is dangerous: "??" or one skull glyph per level above
+-- the player followed by the level (Danger.RowText). Not a grid element - no Position/Align/Colour cells - so it lives
+-- beside host.text, not inside it. Always skull-red. Font: the frame's font/style at the Level element's size + bonus.
+local DANGER_ROW_SIZE_BONUS = 2
+local DANGER_ROW_GAP = 1
+
+function DangerCue.CreateRow(st)
+  if st.dangerText or not st.nameRow or not Danger().IsCueFrame(st.id) then return end
+  local fs = st.host.top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  fs:SetWordWrap(false)
+  fs:SetJustifyH("RIGHT")
+  fs:SetPoint("BOTTOMRIGHT", st.nameRow, "TOPRIGHT", 0, DANGER_ROW_GAP)
+  fs:Hide()
+  st.dangerText = fs
+end
+
+local function RowFontSize(st)
+  for _, e in ipairs(DB.Elements(st.id)) do
+    if e.id == "level" then return (e.size or 10) + DANGER_ROW_SIZE_BONUS end
+  end
+  return 10 + DANGER_ROW_SIZE_BONUS
+end
+
+function DangerCue.ApplyRow(st)
+  local fs = st and st.dangerText
+  if not fs then return end
+  if not DB.Frame(st.id).enabled or not UnitExists(st.unit) then fs:Hide(); return end
+  local text = Danger().RowText(st.unit)
+  if text == "" then fs:Hide(); return end
+  fs:SetFont(Util.FontPath(DB.Effective(st.id, "font")), RowFontSize(st), DB.Effective(st.id, "fontStyle") or "")
+  local c = Danger().RED
+  fs:SetTextColor(c[1], c[2], c[3])
+  fs:SetText(text)
+  fs:Show()
+end
+
+-- Everything the danger settings drive for one frame: row text, bar colour (ApplyHealthColor reads reactionHealth; the
+-- red Level is TextLayout.ColorFor's job on the next ApplyTexts) and the sweep/dimmer.
+function DangerCue.ApplyAll(st)
+  if not st or not Danger().IsCueFrame(st.id) then return end
+  DangerCue.ApplyRow(st)
+  local hb = st.bars.health and st.bars.health.stock
+  if hb and DB.Frame(st.id).enabled and UnitExists(st.unit) then VFS.FrameBase.ApplyHealthColor(hb, st.unit, st.id) end
+  DangerCue.Apply(st)
+end
+
+-- Options setters: every cue frame repaints at once (owned frames would otherwise wait for their next Update pass).
+function DangerCue.ApplyAllFrames()
+  for id, st in pairs(VFS.Frames) do
+    if Danger().IsCueFrame(id) then
+      VFS.FrameBase.ApplyTexts(st)   -- red Level
+      DangerCue.ApplyAll(st)
+    end
+  end
+end
+
+-- Edit Mode sample / unit gone: no cue of any kind.
+function DangerCue.Clear(st)
+  if not st then return end
+  if st.dangerText then st.dangerText:Hide() end
+  local cue = st.dangerCue
+  if cue and cue.tex and cue.tex:IsShown() then cue.sweep:Stop(); cue.tex:Hide(); cue.dim:Hide() end
 end

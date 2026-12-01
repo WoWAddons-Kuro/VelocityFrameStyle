@@ -179,6 +179,12 @@ function OwnedUnitFrame.Create(spec)
   local st = { id = spec.id, unit = UNIT, button = f, bars = {}, slots = {} }
   st.bars.health = { stock = f.health, backdrop = FrameBase.AcquireBackdrop(f.health), movable = true }
   st.bars.power  = { stock = f.power,  backdrop = FrameBase.AcquireBackdrop(f.power),  movable = true }
+  -- REGISTER FIRST (SPECS/15 Part A). Client.Portrait(id) / every region resolver reaches our frame through
+  -- OwnedUnitFrame.Get(id); until 2026-11-30 the registry was written AFTER PortraitBadge, so Portrait(id) returned nil,
+  -- no badge was built, st.slots.portrait stayed nil and the Level element (portrait anchor) never showed on owned frames.
+  VFS.Frames[spec.id] = st
+  o.state = st
+  registry[spec.id] = o
   local L = VFS.Chrome.LAYOUT[spec.id]
   if spec.small then
     -- Small owned frame (ToT): portrait at the left, bars to its right. No classic art; the plate is the chrome.
@@ -198,9 +204,7 @@ function OwnedUnitFrame.Create(spec)
   f.art:SetFrameLevel(f:GetFrameLevel() + 6)
   FrameBase.PortraitBadge(st)
   st.slots = { health = f.health, power = f.power, nameplate = FrameBase.NameRowAbove(st, f.health), above = f.health, below = f.power, portrait = st.portraitBadge }
-  VFS.Frames[spec.id] = st
-  o.state = st
-  registry[spec.id] = o
+  if VFS.DangerCue then VFS.DangerCue.CreateRow(st) end   -- SPECS/15: skull row above the name, same as Target
   VFS.Chrome.Create(st)
   FrameBase.ApplyAppearance(st)
   return o
@@ -267,7 +271,7 @@ local function UpdateBars(o)
   f.health:SetValue(UnitHealth(UNIT))
   f.power:SetMinMaxValues(0, UnitPowerMax(UNIT))
   f.power:SetValue(UnitPower(UNIT))
-  FrameBase.ApplyHealthColor(f.health, UNIT)
+  FrameBase.ApplyHealthColor(f.health, UNIT, o.spec.id)   -- frame id: reactionHealth applies per FrameBase.REACTION_HEALTH_FRAMES
   FrameBase.ApplyPowerColor(f.power, UNIT)
   f.deadText:Hide()
 end
@@ -284,6 +288,8 @@ local function UpdateMisc(o)
   -- The legacy full-frame flash must not overlay the geometric bars.
   f.flash:Hide()
   VFS.Chrome.UpdateCombat(o.state)
+  -- SPECS/15: skull row + reactionHealth colour + over-level sweep, exactly as on Target (the red Level is ApplyTexts').
+  if VFS.DangerCue then VFS.DangerCue.ApplyAll(o.state) end
 end
 
 function OwnedUnitFrame.Update(o)
@@ -339,6 +345,7 @@ function OwnedUnitFrame.SetSample(o, on)
   f.portrait:SetTexture(o.spec.sampleIcon)
   f.nameBackground:SetVertexColor(1, 0, 0)
   f.deadText:Hide(); f.skull:Hide(); f.raidIcon:Hide(); f.flash:Hide()
+  if VFS.DangerCue then VFS.DangerCue.Clear(st) end   -- SPECS/15: no skull row / sweep on the Edit Mode sample
   f.health:SetMinMaxValues(0, 1); f.health:SetValue(0.73); f.health:SetStatusBarColor(0, 1, 0)
   f.power:SetMinMaxValues(0, 1); f.power:SetValue(0.4); f.power:SetStatusBarColor(0, 0, 1)
   FrameBase.ApplyAppearance(st)

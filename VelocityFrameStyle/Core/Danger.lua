@@ -14,6 +14,12 @@ Danger.SKULL_GAME_LEVELS = 10            -- the game itself reports -1 ("??") ab
 Danger.RED    = { 1, 0.15, 0.1 }         -- skull red: danger row, red Level, red ring, red sweep
 Danger.YELLOW = { 1, 0.85, 0.1 }         -- contrast sweep over a red bar
 Danger.OVER_LEVEL_MODES = { "none", "animated", "red", "animatedRed" }   -- VFS_OverLevelMode
+-- SPECS/15: every target-like frame carries the cues (row, red Level, sweep). Two keyed views of the same set because
+-- TextLayout.ColorFor only knows the unit token, the frame modules only know the VFS_FrameID. Player/Pet never.
+Danger.CUE_FRAMES = { target = true, pettarget = true, tot = true, focus = true, focustarget = true }                   -- [VFS_FrameID]
+Danger.CUE_UNITS  = { target = true, pettarget = true, targettarget = true, focus = true, focustarget = true }          -- [unitToken]
+function Danger.IsCueFrame(id)  return Danger.CUE_FRAMES[id] == true end
+function Danger.IsCueUnit(unit) return Danger.CUE_UNITS[unit] == true end
 
 local function Settings() return VFS.DB.Danger() end
 

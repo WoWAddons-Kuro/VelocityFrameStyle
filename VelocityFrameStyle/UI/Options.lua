@@ -90,6 +90,11 @@ function Options.Create()
     function() return DB.Global().fontStyle end, function(v) DB.Global().fontStyle = v; RestyleAll() end), 20)
   theme:Add(Widgets.Slider(theme, "Bar background", 0, 1, 0.05, function() return DB.Global().backingAlpha end, function(v) DB.Global().backingAlpha = v; RestyleAll() end, Pct), 44, -10)
   theme:Add(Widgets.Check(theme, "Class-coloured health bars (players)", nil, function() return DB.Global().classColorHealth end, function(v) DB.Global().classColorHealth = v; RestyleAll() end), 26)
+  -- Moved here from the Target page (owner 2026-11-28). Applies to every target-like frame (FrameBase.REACTION_HEALTH_FRAMES,
+  -- ToT included since SPECS/15); DangerCue.ApplyAllFrames recolours them and re-evaluates the sweep contrast colour.
+  theme:Add(Widgets.Check(theme, "Reaction-coloured health bars (target, pet target, target of target, focus, focus target)",
+    "NPCs: red hostile, yellow neutral, green friendly instead of the theme green. Players keep green / class colour. Blizzard's own frames only colour the name strip this way.",
+    function() return DB.Danger().reactionHealth == true end, function(v) DB.Danger().reactionHealth = v; RestyleAll(); if VFS.DangerCue then VFS.DangerCue.ApplyAllFrames() end end), 26)
   theme:Add(Widgets.Radios(theme, "Portraits", { { "default", "Default" }, { "class_old", "Class (old)" }, { "class_new", "Class (new)" } },
     function() return DB.Global().portraitStyle end, function(v) DB.Global().portraitStyle = v; RestyleAll() end), 20)
   theme:Finish(); page:Place(theme)

@@ -67,4 +67,10 @@ mob(10, true, 5); c = rgb(D.ReactionColor('target')); assert(c[1] == 0 and c[2] 
 mob(10, true, 2, true); assert(D.ReactionColor('target') == nil, 'player => nil (class/green rule)')
 mob(10, true, secret(2)); assert(D.ReactionColor('target') == nil, 'secret reaction => nil')
 
-print('PASS: SkullCount, IsOverLevel, IsDangerous, RowText, ReactionColor; secret-safe')
+-- Cue frame / unit sets (SPECS/15): every target-like frame, never the player's own side
+for _, id in ipairs({ 'target', 'pettarget', 'tot', 'focus', 'focustarget' }) do assert(D.IsCueFrame(id), id .. ' is a cue frame') end
+for _, id in ipairs({ 'player', 'pet' }) do assert(not D.IsCueFrame(id), id .. ' is not a cue frame') end
+for _, u in ipairs({ 'target', 'pettarget', 'targettarget', 'focus', 'focustarget' }) do assert(D.IsCueUnit(u), u .. ' is a cue unit') end
+for _, u in ipairs({ 'player', 'pet', 'tot' }) do assert(not D.IsCueUnit(u), u .. ' is not a cue unit') end
+
+print('PASS: SkullCount, IsOverLevel, IsDangerous, RowText, ReactionColor, IsCueFrame/IsCueUnit; secret-safe')

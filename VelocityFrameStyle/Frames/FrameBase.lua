@@ -88,8 +88,11 @@ function FrameBase.ColorBackdrop(bar, backingAlpha)
 end
 
 -- Colour policy (owner): health GREEN or class colour (players, when classColorHealth); power = PowerBarColor[token].
--- Target `reactionHealth` (SPECS/13, Hardcore option): NPCs get red hostile / yellow neutral / green friendly instead
--- of green. Players keep the class/green rule. Blizzard itself never reaction-colours this bar (only the name strip).
+-- `reactionHealth` (SPECS/13; a Theme-level option since 2026-11-28): on the frames in REACTION_HEALTH_FRAMES, NPCs get
+-- red hostile / yellow neutral / green friendly instead of green. Players keep the class/green rule. Never Player/Pet
+-- (your own side is always green); ToT included since SPECS/15 (owner 2026-11-30: it is an enemy whenever my target is
+-- friendly). Blizzard itself never reaction-colours this bar (only the name strip).
+FrameBase.REACTION_HEALTH_FRAMES = { target = true, pettarget = true, tot = true, focus = true, focustarget = true }
 local function ApplyHealthColor(bar, unit, frameID)
   local cc
   if DB.Global().classColorHealth and UnitIsPlayer(unit) then
@@ -98,7 +101,7 @@ local function ApplyHealthColor(bar, unit, frameID)
     cc = class and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)[class]
   end
   if cc then bar:SetStatusBarColor(cc.r, cc.g, cc.b); return end
-  if frameID == "target" and VFS.Danger and DB.Danger().reactionHealth then
+  if frameID and FrameBase.REACTION_HEALTH_FRAMES[frameID] and VFS.Danger and DB.Danger().reactionHealth then
     local r, g, b = VFS.Danger.ReactionColor(unit)
     if r then bar:SetStatusBarColor(r, g, b); return end
   end

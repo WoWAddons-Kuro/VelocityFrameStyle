@@ -68,8 +68,8 @@ function TextLayout.ColorFor(e, unit, stockFS)
   elseif mode == "difficulty" then
     local level = Util.PlainNumber(UnitLevel(unit), nil)
     if level == nil or level < 0 then return 1, 0.1, 0.1 end
-    -- Target danger cue (SPECS/13): at the user's over-level threshold / skull count the number reads skull-red.
-    if unit == "target" and VFS.Danger and VFS.Danger.IsDangerous(unit) then
+    -- Danger cue (SPECS/13, every target-like unit since SPECS/15): at the over-level threshold the number reads skull-red.
+    if VFS.Danger and VFS.Danger.IsCueUnit(unit) and VFS.Danger.IsDangerous(unit) then
       local c = VFS.Danger.RED; return c[1], c[2], c[3]
     end
     -- Our own pet (owner, Era 2026-11-26): the enemy difficulty scale is the wrong message for a pet. A pet that

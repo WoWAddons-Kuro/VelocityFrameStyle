@@ -467,13 +467,18 @@ local function OnEvent(_, event, arg1, arg2)
     if arg1 == "focus" and VFS.Focus.frame then VFS.Focus.OnEvent(event, arg1) end
     if arg1 == "focustarget" and VFS.FocusTarget.frame then VFS.FocusTarget.OnEvent(event, arg1) end
   else
+    -- SPECS/15: danger thresholds are relative to OUR level, so a player level change repaints every owned cue frame too.
+    local myLevelMoved = event == "PLAYER_LEVEL_UP" or (event == "UNIT_LEVEL" and arg1 == "player")
     if VFS.Frames.player then VFS.Player.OnEvent(event, arg1) end
     if VFS.Frames.target then VFS.Target.OnEvent(event, arg1) end
     if VFS.Frames.pet then VFS.Pet.OnEvent(event, arg1) end
-    if VFS.Focus.frame and (arg1 == "focus" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.Focus.OnEvent(event, arg1) end
-    if VFS.PetTarget.frame and (arg1 == "pettarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.PetTarget.Update() end
-    if VFS.ToT.frame and (arg1 == "targettarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.ToT.OnEvent(event, arg1) end
-    if VFS.FocusTarget.frame and (arg1 == "focustarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.FocusTarget.OnEvent(event, arg1) end
+    if VFS.Focus.frame and (arg1 == "focus" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.Focus.OnEvent(event, arg1)
+    elseif VFS.Focus.frame and myLevelMoved then VFS.Focus.Update() end
+    if VFS.PetTarget.frame and (arg1 == "pettarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE" or myLevelMoved) then VFS.PetTarget.Update() end
+    if VFS.ToT.frame and (arg1 == "targettarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.ToT.OnEvent(event, arg1)
+    elseif VFS.ToT.frame and myLevelMoved then VFS.ToT.Update() end
+    if VFS.FocusTarget.frame and (arg1 == "focustarget" or event == "PLAYER_ENTERING_WORLD" or event == "RAID_TARGET_UPDATE") then VFS.FocusTarget.OnEvent(event, arg1)
+    elseif VFS.FocusTarget.frame and myLevelMoved then VFS.FocusTarget.Update() end
   end
 end
 

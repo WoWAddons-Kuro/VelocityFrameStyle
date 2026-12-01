@@ -118,7 +118,7 @@ the name). Every setter writes `DB.Danger()[key]` then `Restyle("target")`.
 
 ## Open questions
 - Danger row font size: Level size + 2 (proposed) - owner may want a fixed size. TBD after M2 screenshot.
-- Pet Target / Focus: out of scope v1; `DangerCue` is written against `st` so extending is `Apply(st)` per frame + the
-  owned frames' own skull textures.
+- ~~Pet Target / Focus: out of scope v1~~ - **done in `15_Danger_Cues_On_Owned_Frames.md` (2026-11-30)**: every target-like
+  frame (`Danger.CUE_FRAMES`) gets row + red Level + sweep; `reactionHealth` now includes ToT.
 - Era `TargetFrameTextureFrameHighLevelTexture` (stock skull on the badge) coexists with our glyph row; if it reads as
   doubled, alpha-zero it only while the row shows `??`.

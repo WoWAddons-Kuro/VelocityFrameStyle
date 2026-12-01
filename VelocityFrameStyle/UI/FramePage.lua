@@ -195,10 +195,12 @@ function FramePage.AddFrameExtras(box, id)
     end
   end
   if id == "target" then
-    -- Danger Highlight (SPECS/13): port of VelocityPlateStyle's Hardcore cues. Account-wide, Target only.
+    -- Danger Highlight (SPECS/13): port of VelocityPlateStyle's Hardcore cues. Account-wide; since SPECS/15 the same
+    -- settings drive every target-like frame (Danger.CUE_FRAMES), so each setter repaints all of them.
     local hdr = box:CreateFontString(nil, "ARTWORK", "GameFontNormal"); hdr:SetText("Danger Highlight (Hardcore)")
     box:Add(hdr, 14, -10)
-    local function ApplyDanger() Restyle("target"); if VFS.Target and VFS.Target.ApplyDanger then VFS.Target.ApplyDanger() end end
+    box:Add(Widgets.Text(box, "Also applies to Pet Target, Target of Target, Focus and Focus Target."), 14)
+    local function ApplyDanger() Restyle("target"); if VFS.DangerCue then VFS.DangerCue.ApplyAllFrames() end end
     local OVER_LEVEL = { { "none", "None" }, { "animated", "Pulsing glow (gold)" }, { "red", "Red outline" }, { "animatedRed", "Pulsing glow (red)" } }
     local row = CreateFrame("Frame", nil, box); row:SetSize(Widgets.BOX_W - 2 * Widgets.PAD, 26)
     local lbl = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight"); lbl:SetPoint("LEFT", 4, 0); lbl:SetText("Over-leveled highlight")
@@ -212,9 +214,7 @@ function FramePage.AddFrameExtras(box, id)
     box:Add(Widgets.Slider(box, "Skulls above the name from this many levels above you, one per level (+10 = the game's own rule)", 1, VFS.Danger.SKULL_GAME_LEVELS, 1,
       function() return DB.Danger().skullAtLevelsAbove end, function(v) DB.Danger().skullAtLevelsAbove = v; ApplyDanger() end,
       function(v) return string.format("+%d", v) end), 44, -4)
-    box:Add(Widgets.Check(box, "Reaction-coloured health bar",
-      "NPC targets: red hostile, yellow neutral, green friendly instead of the theme green. Players keep green / class colour. Blizzard's own frame only colours the name strip this way.",
-      function() return DB.Danger().reactionHealth == true end, function(v) DB.Danger().reactionHealth = v; ApplyDanger() end), 26, -4)
+    -- "Reaction-coloured health bar" moved to the root Theme section (owner 2026-11-28): it now covers every target-like frame.
   end
   if id == "pet" and Client.PetHappinessFrame and Client.PetHappinessFrame() then
     box:Add(Widgets.Check(box, "Pet info panel on mouse-over",

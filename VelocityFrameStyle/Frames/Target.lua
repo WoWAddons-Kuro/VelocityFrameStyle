@@ -20,43 +20,8 @@ local function PlaceSkull(st)
   if skull and level then skull:ClearAllPoints(); skull:SetPoint("CENTER", level, "CENTER", 0, 0) end
 end
 
--- Danger row (SPECS/13, owner Q1): a cue string ABOVE the name row, right-aligned, shown only while the target
--- is dangerous: "??" or one skull glyph per level above the player followed by the level (Danger.RowText).
--- Not a grid element - it has no Position/Align/Colour cells - so it lives beside host.text, not inside it.
--- Always skull-red. Font: the frame's font/style at the Level element's size + DANGER_ROW_SIZE_BONUS.
-local DANGER_ROW_SIZE_BONUS = 2
-local DANGER_ROW_GAP = 1
+-- Danger row / sweep / bar colour (SPECS/13): Frames\DangerCue.lua owns them since SPECS/15 (shared with owned frames).
 local ApplyDanger   -- forward (defined below as Target.ApplyDanger)
-
-local function CreateDangerRow(st)
-  if st.dangerText or not st.nameRow then return end
-  local fs = st.host.top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  fs:SetWordWrap(false)
-  fs:SetJustifyH("RIGHT")
-  fs:SetPoint("BOTTOMRIGHT", st.nameRow, "TOPRIGHT", 0, DANGER_ROW_GAP)
-  fs:Hide()
-  st.dangerText = fs
-end
-
-local function DangerRowFontSize(st)
-  for _, e in ipairs(DB.Elements("target")) do
-    if e.id == "level" then return (e.size or 10) + DANGER_ROW_SIZE_BONUS end
-  end
-  return 10 + DANGER_ROW_SIZE_BONUS
-end
-
-local function ApplyDangerRow(st)
-  local fs = st.dangerText
-  if not fs then return end
-  if not DB.Frame("target").enabled or not UnitExists(st.unit) then fs:Hide(); return end
-  local text = VFS.Danger.RowText(st.unit)
-  if text == "" then fs:Hide(); return end
-  fs:SetFont(VFS.Util.FontPath(DB.Effective("target", "font")), DangerRowFontSize(st), DB.Effective("target", "fontStyle") or "")
-  local c = VFS.Danger.RED
-  fs:SetTextColor(c[1], c[2], c[3])
-  fs:SetText(text)
-  fs:Show()
-end
 
 -- Era TargetFrame auras: Blizzard pins the FIRST buff/debuff row at TOPLEFT -> TargetFrame BOTTOMLEFT (21, 28), a
 -- fixed height sized for its stock bars; our taller stack ends lower, so row 1 ran into the power bar. After every
@@ -92,7 +57,7 @@ function Target.Create()
   PlaceBars(st)
   local hb, pb = FrameBase.Bar(st, "health"), FrameBase.Bar(st, "power")
   st.slots = { health = hb, power = pb, nameplate = hb and FrameBase.NameRowAbove(st, hb), above = hb, below = pb or hb, portrait = st.portraitBadge }
-  CreateDangerRow(st)
+  if VFS.DangerCue then VFS.DangerCue.CreateRow(st) end
   FrameBase.HookCommon(st)
   if TargetFrame.CheckClassification then hooksecurefunc(TargetFrame, "CheckClassification", function() PlaceBars(st); FrameBase.Restyle("target"); PlaceSkull(st); ApplyDanger(st) end) end
   if TargetFrame.UpdateHealthBarVisuals then hooksecurefunc(TargetFrame, "UpdateHealthBarVisuals", function() PlaceBars(st) end) end
@@ -106,15 +71,12 @@ function Target.Create()
   return st
 end
 
--- Everything the danger settings drive, in one place: the row text, the red Level (TextLayout.ColorFor reads
--- Danger.IsDangerous), the bar colour (ApplyHealthColor reads reactionHealth) and, once M4 lands, the sweep/ring.
+-- Everything the danger settings drive, in one place: DangerCue.ApplyAll (row text, bar colour, sweep). The red Level
+-- is TextLayout.ColorFor's job on ApplyTexts. Shared with the owned frames since SPECS/15.
 function Target.ApplyDanger(st)
   st = st or VFS.Frames.target
   if not st then return end
-  ApplyDangerRow(st)
-  local hb = FrameBase.Bar(st, "health")
-  if hb and DB.Frame("target").enabled then FrameBase.ApplyHealthColor(hb, st.unit, "target") end
-  if VFS.DangerCue then VFS.DangerCue.Apply(st) end
+  if VFS.DangerCue then VFS.DangerCue.ApplyAll(st) end
 end
 ApplyDanger = Target.ApplyDanger
 
