@@ -107,7 +107,13 @@ local function DumpValues(id)
   local function S(label, v) Util.Print("%-14s secret=%s type=%s plain=%s", label, tostring(Util.IsSecret(v)), type(v), tostring(Util.Plain(v))) end
   S("UnitHealth", UnitHealth(unit)); S("UnitHealthMax", UnitHealthMax(unit))
   S("UnitPower", UnitPower(unit)); S("UnitPowerMax", UnitPowerMax(unit))
-  S("UnitLevel", UnitLevel(unit)); S("UnitName", (UnitName(unit)))
+  S("UnitLevel", UnitLevel(unit))
+  -- Two-name diagnostics: both returns of both name APIs, so a first-name-only display can be traced to its source.
+  local n, s = UnitName(unit); S("UnitName.1", n); S("UnitName.2", s)
+  if UnitNameUnmodified then n, s = UnitNameUnmodified(unit); S("UnitNameUnmod.1", n); S("UnitNameUnmod.2", s) end
+  S("UnitIsPlayer", UnitIsPlayer(unit))
+  local display = Client.UnitDisplayName(unit)
+  S("Client.Display", display)
   local cur, max, pct = Client.HealthValues(unit)
   Util.Print("Client.HealthValues -> cur=%s max=%s pct=%s", tostring(cur), tostring(max), tostring(pct))
   Util.Print("Format [hp]=|%s| [hp%%]=|%s| [power]=|%s|", VFS.Format.Expand("[hp]", unit), VFS.Format.Expand("[hp%]", unit), VFS.Format.Expand("[power]", unit))

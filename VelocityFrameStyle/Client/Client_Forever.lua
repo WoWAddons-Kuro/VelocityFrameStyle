@@ -240,12 +240,23 @@ VFS.ClientFlavours.forever = {
     Client.CommonHookBarUpdate(bar, fn)
   end,
 
+  -- Two-name rule (PROJECT_STRUCTURE): "Kuro Oakheart" on every frame. Blizzard's Camelot NameUtil.FormatUnitNameForDisplay
+  -- reads BOTH returns of UnitName(unit) (name, surname) - the surname rides in the second return on Forever. Owner,
+  -- 2026-12-01: Target showed the tank's full name but ToT (targettarget) only the first name - for a derived unit the
+  -- UnitNameUnmodified branch returned a secret/absent surname and the UnitName fallback kept only the first return.
+  -- Order: UnitNameUnmodified (both plain) -> UnitName (both plain) -> whichever plain surname we did get -> first name
+  -- as-is (possibly secret: SetText accepts it, concat would not).
   UnitDisplayName = function(unit)
-    if UnitIsPlayer(unit) and UnitNameUnmodified then
-      local name, surname = UnitNameUnmodified(unit)
-      if not Util.IsSecret(name) then return JoinName(name, Util.Plain(surname)) end
-    end
-    return UnitName(unit) or ""
+    local n1, s1
+    if UnitNameUnmodified then n1, s1 = UnitNameUnmodified(unit) end
+    local n2, s2 = UnitName(unit)
+    local name = Util.Plain(n1) or Util.Plain(n2)
+    local surname = Util.Plain(s1) or Util.Plain(s2)
+    if name then return JoinName(name, surname) end
+    -- First name secret on both paths: hand the secret straight through (never concat a secret).
+    local secret = n1 ~= nil and n1 or n2
+    if secret ~= nil then return secret end
+    return ""
   end,
   HealthValues = HealthValues,
   -- Same API path as the installed Forever EasyFrames: secret numbers go only
