@@ -27,9 +27,10 @@ local ApplyDanger   -- forward (defined below as Target.ApplyDanger)
 -- fixed height sized for its stock bars; our taller stack ends lower, so row 1 ran into the power bar. After every
 -- UpdateAuras re-anchor only the auras that are anchored to the TargetFrame itself (row starts) to hang below our
 -- lowest bar's border instead. Later rows chain off row 1 and follow. Aura buttons are unprotected: legal in combat.
--- Forever's TargetFrame lays auras out differently (no buttons anchored to the frame bottom) so this finds nothing there.
+-- Forever's TargetFrame lays auras out differently (no buttons anchored to the frame bottom) so this finds nothing
+-- there; Forever goes through ReanchorAuraContainer below.
 local AURA_GAP_BELOW_BORDER = 2
-local function ReanchorAuraRowStarts(st)
+local function ReanchorEraAuraRowStarts(st)
   local lowest = st.slots and st.slots.below
   if not lowest or not TargetFrame then return end
   local y = -(FrameBase.BAR_BORDER_WIDTH + AURA_GAP_BELOW_BORDER)
@@ -49,6 +50,37 @@ local function ReanchorAuraRowStarts(st)
     end
   end
 end
+
+-- Forever (Mainline) TargetFrame auras: ONE container (TargetFrameContent.TargetFrameContentContextual.Auras) that
+-- TargetFrameMixin:AnchorAuraContainer pins to TargetFrameContainer.FrameTexture - the frame ART - at (5, 9) above its
+-- bottom edge (or below its top edge when Edit Mode "Buffs on Top" mirrors it). The art is alpha-zeroed chrome here but
+-- keeps its stock geometry, sized for Blizzard's stock bars; our taller stack ends lower, so row 1 sat on the power
+-- bar (owner screenshots 2026-12-02). Blizzard re-runs AnchorAuraContainer on every aura update / threat-indicator
+-- show-hide / Buffs-on-Top toggle, so we hook it (Create) and re-pin to OUR stack: below the lowest bar's border, or
+-- above the name row (danger row when shown) for the mirrored case. The container is an unprotected Frame: legal in
+-- combat. Blizzard's own AnchorSpellBarToAuraContainer runs after and the cast bar follows the container.
+local function ReanchorAuraContainer(st)
+  if not TargetFrame or not TargetFrame.GetAuraContainer then return end
+  local container = TargetFrame:GetAuraContainer()
+  local lowest = st.slots and st.slots.below
+  if not container or not lowest then return end
+  local mirrored = container.IsFlowLayoutMirroredVertically and container:IsFlowLayoutMirroredVertically() == true
+  container:ClearAllPoints()
+  if mirrored then
+    local top = (st.dangerText and st.dangerText:IsShown() and st.dangerText) or st.nameRow or st.slots.above or lowest
+    container:SetPoint("BOTTOMLEFT", top, "TOPLEFT", 0, AURA_GAP_BELOW_BORDER)
+  else
+    container:SetPoint("TOPLEFT", lowest, "BOTTOMLEFT", 0, -(FrameBase.BAR_BORDER_WIDTH + AURA_GAP_BELOW_BORDER))
+  end
+end
+
+local function ReanchorAuraRowStarts(st)
+  if TargetFrame and TargetFrame.GetAuraContainer then
+    ReanchorAuraContainer(st)
+  else
+    ReanchorEraAuraRowStarts(st)
+  end
+end
 Target.ReanchorAuraRowStarts = ReanchorAuraRowStarts
 
 function Target.Create()
@@ -63,6 +95,7 @@ function Target.Create()
   if TargetFrame.UpdateHealthBarVisuals then hooksecurefunc(TargetFrame, "UpdateHealthBarVisuals", function() PlaceBars(st) end) end
   if TargetFrame_CheckClassification then hooksecurefunc("TargetFrame_CheckClassification", function() PlaceBars(st); FrameBase.Restyle("target"); PlaceSkull(st); ApplyDanger(st) end) end
   if TargetFrame.UpdateAuras then hooksecurefunc(TargetFrame, "UpdateAuras", function() ReanchorAuraRowStarts(st) end) end
+  if TargetFrame.AnchorAuraContainer then hooksecurefunc(TargetFrame, "AnchorAuraContainer", function() ReanchorAuraContainer(st) end) end
   if TargetFrame_UpdateAuras then hooksecurefunc("TargetFrame_UpdateAuras", function(frame) if frame == TargetFrame then ReanchorAuraRowStarts(st) end end) end
   FrameBase.Restyle("target")
   PlaceSkull(st)

@@ -15,11 +15,14 @@ ns.DB.SetBarDimension('pet', 'barWidth', 180)
 ns.DB.SetBarDimension('pet', 'healthHeight', 24)
 ns.DB.SetBarDimension('pet', 'powerHeight', 12)
 local function bar()
-  return {SetWidth=function(self,v) self.w=v end, SetHeight=function(self,v) self.h=v end,
+  -- Width lands either via SetWidth (bars never placed by PlaceBar) or via the two horizontal anchors ApplySpec sets
+  -- on a PlaceBar-placed bar (spec present): primary edge x vs opposite edge x.
+  return {SetWidth=function(self,v) self.w=v end, SetHeight=function(self,v) self.h=v end, ClearAllPoints=function(self) self.pts={} end,
+    SetPoint=function(self,p,_,_,x) self.pts=self.pts or {}; self.pts[p]=x; if self.pts.LEFT and self.pts.RIGHT then self.w=self.pts.RIGHT-self.pts.LEFT end end,
     SetScale=function() error('dimensions must never change scale') end}
 end
 local health, power = bar(), bar()
-health.vfsGeometrySpec = {}
+health.vfsGeometrySpec = {point='LEFT', relTo={}, relPoint='LEFT', x=0, y=0}
 ns.Client.MovableBars = function() return {[health]=true, [power]=true} end
 local combat = false
 function InCombatLockdown() return combat end

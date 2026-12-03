@@ -443,6 +443,8 @@ local function OnEvent(_, event, arg1, arg2)
     end
   elseif event == "PLAYER_REGEN_ENABLED" then
     VFS.OwnedVisibility.OnRegenEnabled()
+    -- stock bars Blizzard re-sized/re-anchored while we were locked out (Core\Geometry.lua Reassert)
+    if VFS.Geometry.OnRegenEnabled then VFS.Geometry.OnRegenEnabled() end
     for id, st in pairs(VFS.Frames) do
       if st.dimensionsPending then VFS.FrameBase.Restyle(id) end
     end

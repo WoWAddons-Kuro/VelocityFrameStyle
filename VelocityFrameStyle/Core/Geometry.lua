@@ -17,6 +17,38 @@ local function Allowed(frameID, bar)
   return movable and movable[bar] == true
 end
 
+-- Width via TWO horizontal anchors, not SetWidth. A frame anchored on both its left and right edges takes its width
+-- from the anchors and IGNORES SetWidth - which is exactly what Blizzard does to the Target/Player health bar IN
+-- COMBAT: TempMaxHealthLossMixin:Update_MaxHealthLoss (UnitFrame.Shared.lua) runs healthBar:SetWidth(container width
+-- = 126) on every max-health-modifier update (every target change), our hook could not Reassert under
+-- InCombatLockdown, and the bar sat at 126 while power stayed 113 until the next out-of-combat re-place (owner,
+-- Forever 2026-12-02: "health getting too long", left edges of health and power no longer flush). With both edges
+-- anchored the in-combat SetWidth is simply a no-op. Height stays SetHeight: Blizzard never SetHeights these bars.
+local OPPOSITE_H = { LEFT = "RIGHT", RIGHT = "LEFT", TOPLEFT = "TOPRIGHT", TOPRIGHT = "TOPLEFT",
+                     BOTTOMLEFT = "BOTTOMRIGHT", BOTTOMRIGHT = "BOTTOMLEFT" }
+local function ApplySpec(b, s, flag)
+  local x, y = s.x or 0, s.y or 0
+  b:ClearAllPoints()
+  local opposite = s.width and OPPOSITE_H[s.point]
+  if opposite then
+    -- primary edge as given; the opposite edge `width` away on the same relative point
+    local dx = s.point:find("RIGHT", 1, true) and -s.width or s.width
+    if flag then
+      b:SetPoint(s.point, s.relTo, s.relPoint, x, y, flag)
+      b:SetPoint(opposite, s.relTo, s.relPoint, x + dx, y, flag)
+    else
+      b:SetPoint(s.point, s.relTo, s.relPoint, x, y)
+      b:SetPoint(opposite, s.relTo, s.relPoint, x + dx, y)
+    end
+  else
+    if flag then b:SetPoint(s.point, s.relTo, s.relPoint, x, y, flag) else b:SetPoint(s.point, s.relTo, s.relPoint, x, y) end
+    if s.width then b:SetWidth(s.width) end
+  end
+  if s.height then b:SetHeight(s.height) end
+end
+
+local hookedBars = {}   -- every stock bar PlaceBar has hooked; walked by OnRegenEnabled
+
 -- Re-anchor + resize a stock bar. Returns true when applied, false when skipped (not allowed / in combat).
 -- spec = { point, relTo, relPoint, x, y, width, height }
 function Geometry.PlaceBar(frameID, bar, spec)
@@ -30,12 +62,7 @@ function Geometry.PlaceBar(frameID, bar, spec)
       spec.height = VFS.DB.BarDimension(frameID, kind)
     end
   end
-  local ok, err = pcall(function()
-    bar:ClearAllPoints()
-    bar:SetPoint(spec.point, spec.relTo, spec.relPoint, spec.x or 0, spec.y or 0)
-    if spec.width then bar:SetWidth(spec.width) end
-    if spec.height then bar:SetHeight(spec.height) end
-  end)
+  local ok, err = pcall(ApplySpec, bar, spec, "VFS")
   if not ok then Util.WarnOnce("geometry:" .. frameID, "could not place a bar on " .. frameID .. ": " .. tostring(err)) end
   -- Blizzard re-anchors AND re-sizes bars in its own art functions; re-assert after either. Size matters as much as
   -- position: on Forever, shifting into Bear changes max health, which re-runs PlayerFrame_UpdateHealthBarVisuals ->
@@ -44,17 +71,18 @@ function Geometry.PlaceBar(frameID, bar, spec)
   if ok and not bar.vfsGeometryHooked then
     bar.vfsGeometryHooked = true
     bar.vfsGeometrySpec = spec
+    hookedBars[bar] = true
     local reasserting = false
     local function Reassert(b)
-      if reasserting or InCombatLockdown() or not b.vfsGeometrySpec then return end
+      if reasserting or not b.vfsGeometrySpec then return end
+      -- Blocked in combat: remember, and VelocityFrameStyle.lua calls Geometry.OnRegenEnabled when it ends.
+      if InCombatLockdown() then b.vfsGeometryPending = true; return end
       reasserting = true
-      local s = b.vfsGeometrySpec
-      b:ClearAllPoints()
-      b:SetPoint(s.point, s.relTo, s.relPoint, s.x or 0, s.y or 0, "VFS")
-      if s.width then b:SetWidth(s.width) end
-      if s.height then b:SetHeight(s.height) end
+      b.vfsGeometryPending = nil
+      pcall(ApplySpec, b, b.vfsGeometrySpec, "VFS")
       reasserting = false
     end
+    bar.vfsGeometryReassert = Reassert
     hooksecurefunc(bar, "SetPoint", function(b, _, _, _, _, _, flag)
       if flag ~= "VFS" then Reassert(b) end
     end)
@@ -65,6 +93,14 @@ function Geometry.PlaceBar(frameID, bar, spec)
     bar.vfsGeometrySpec = spec
   end
   return ok
+end
+
+-- Combat just ended: re-place every stock bar Blizzard touched while we could not answer.
+function Geometry.OnRegenEnabled()
+  if InCombatLockdown() then return end
+  for bar in pairs(hookedBars) do
+    if bar.vfsGeometryPending and bar.vfsGeometryReassert then bar.vfsGeometryReassert(bar) end
+  end
 end
 
 -- Resize inner surfaces only; border/background/text anchors follow automatically.
@@ -78,11 +114,14 @@ function Geometry.ApplyBarDimensions(st)
   for kind, bar in pairs(st.bars) do
     if (owned or Allowed(st.id, bar.stock)) and not bar.stock.vfsOwned then   -- owned extra bars keep their own height
       local height = kind == "health" and healthH or powerH
-      bar.stock:SetWidth(width)
-      bar.stock:SetHeight(height)
-      if bar.stock.vfsGeometrySpec then
-        bar.stock.vfsGeometrySpec.width = width
-        bar.stock.vfsGeometrySpec.height = height
+      local spec = bar.stock.vfsGeometrySpec
+      if spec then
+        -- placed by PlaceBar: width lives in the two anchors, so re-apply the spec (SetWidth alone would be ignored)
+        spec.width, spec.height = width, height
+        pcall(ApplySpec, bar.stock, spec, "VFS")
+      else
+        bar.stock:SetWidth(width)
+        bar.stock:SetHeight(height)
       end
     end
   end
